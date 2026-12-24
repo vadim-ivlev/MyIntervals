@@ -1,0 +1,16 @@
+.gradle/
+.tools/
+**/build/
+local.properties
+*.iml
+.idea/
+.DS_Store
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.p12
+*.pem
+key.properties
+assets/audio-source/*.dat

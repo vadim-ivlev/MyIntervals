@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">MyIntervals</string>
+    <string name="next_interval">До следующего · %1$s</string>
+    <string name="current_interval">%1$d</string>
+    <string name="completed_intervals">Завершено интервалов: %1$d</string>
+    <string name="elapsed_time">%1$s</string>
+    <string name="interval_accessibility">Интервал %1$d</string>
+    <string name="elapsed_accessibility">Прошло %1$s</string>
+</resources>
