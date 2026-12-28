@@ -28,7 +28,13 @@ The midpoint beep is bundled with the app and works offline, even when no speech
 
 The app uses Android's system TextToSpeech engine. The lists show installed offline voices from the current engine; voice names come from that engine. Russian is selected by default. If a language or voice is missing, tap **Android voice settings** (`Настройки голоса Android`) to install it. The initial voice download may require internet access; installed offline voices work without it. If the selected voice is unavailable, the timer continues without spoken announcements and shows a message. Adjust media volume to change playback volume.
 
-The timer runs in a foreground service with a persistent notification and a partial CPU wake lock. You can turn the screen off. On Android 13 and later, allow notifications to see progress and the Stop action outside the app. Denying notification permission does not block the timer.
+The timer runs in a foreground service with a persistent notification and a partial CPU wake lock. For continuous cues with the screen off, allow the battery optimization exemption in the **Screen-off operation** (`Работа с выключенным экраном`) section. The first start without the exemption opens Android's request; only the user can grant it. If declined, the timer still runs, but Android may defer sounds while idle. You can grant the exemption later using the button in this section. The exemption remains enabled after stopping, while the timer's wake lock is released when you tap Stop.
+
+Android ignores ordinary wake locks during Doze, including those held by foreground services. Exempted apps can hold partial wake locks. Idle alarms cannot replace this for short intervals because their firing frequency is limited. See the [Android Doze documentation](https://developer.android.com/training/monitoring-device-state/doze-standby).
+
+On **HONOR**, search Settings for **App launch**, select **MyIntervals**, disable **Manage automatically**, and enable **Run in background**. If restrictions persist, also allow **Auto-launch** and **Secondary launch**. In **Battery optimization → All apps → MyIntervals**, select **Don't allow**, which disallows battery optimization rather than app execution. Labels vary by MagicOS version. See [HONOR's instructions](https://www.honor.com/uk/support/content/en-us00685514/).
+
+On Android 13 and later, allow notifications to see progress and the Stop action outside the app. Denying notification permission does not block the timer.
 
 Force-stopping the app, restarting the phone, or the system terminating the process ends the session. Sessions are not restored automatically. Some manufacturers apply additional restrictions to background apps; you may need to allow background operation in battery settings. The wake lock uses battery during an active session and is released when the timer stops.
 

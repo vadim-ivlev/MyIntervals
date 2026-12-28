@@ -8,6 +8,8 @@ import android.content.pm.PackageManager;
 import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
 import android.os.*;
+import android.net.Uri;
+import android.provider.Settings;
 import android.speech.tts.Voice;
 import android.view.*;
 import android.widget.*;
@@ -20,6 +22,8 @@ public final class MainActivity extends Activity {
     private TextView durationHint;
     private boolean updatingDuration;
     private Button toggle, languageChoice, voiceChoice;
+    private Button backgroundPermission;
+    private TextView backgroundStatus;
     private TextView interval, elapsed, remaining, completed, voice;
     private QuarterProgressView progress;
     private TimerService service;
@@ -114,6 +118,27 @@ public final class MainActivity extends Activity {
         completed = label("Завершено интервалов: 0", 14, INK);
         add(root, completed, -1, -2, 12);
 
+        LinearLayout backgroundCard = new LinearLayout(this);
+        backgroundCard.setOrientation(LinearLayout.VERTICAL);
+        backgroundCard.setPadding(dp(16), dp(16), dp(16), dp(16));
+        backgroundCard.setBackground(background(Color.WHITE, 22));
+        add(root, backgroundCard, -1, -2, 24);
+        TextView backgroundTitle = label("Работа с выключенным экраном", 18, INK);
+        backgroundTitle.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        add(backgroundCard, backgroundTitle, -1, -2, 0);
+        backgroundStatus = label("", 12, MUTED);
+        add(backgroundCard, backgroundStatus, -1, -2, 10);
+        backgroundPermission = choiceButton("Разрешить фоновую работу");
+        backgroundPermission.setEnabled(true);
+        backgroundPermission.setOnClickListener(view -> requestBackgroundOperation());
+        add(backgroundCard, backgroundPermission, -1, -2, 8);
+        boolean honor = Build.MANUFACTURER.toLowerCase(Locale.ROOT).contains("honor");
+        String backgroundHelp = honor
+            ? "На HONOR найдите в настройках «Запуск приложений», выберите MyIntervals, отключите «Автоматическое управление» и включите «Работа в фоновом режиме». При необходимости разрешите также «Автозапуск» и «Косвенный запуск»."
+            : "Если звуки всё ещё пропадают: в настройках батареи MyIntervals выберите «Без ограничений» и разрешите работу в фоне, если такая настройка есть.";
+        add(backgroundCard, label(backgroundHelp + " Разрешение сохраняется после остановки. Фоновая работа таймера прекращается по кнопке «Стоп».", 12, MUTED), -1, -2, 10);
+        refreshBackgroundStatus();
+
         LinearLayout speechCard = new LinearLayout(this);
         speechCard.setOrientation(LinearLayout.VERTICAL);
         speechCard.setPadding(dp(16), dp(16), dp(16), dp(16));
@@ -194,6 +219,10 @@ public final class MainActivity extends Activity {
         }
         toggle.setEnabled(false);
         startForegroundService(new Intent(this, TimerService.class).setAction(TimerService.START).putExtra("duration_seconds", value));
+        if (!backgroundAllowed() && !getPreferences(MODE_PRIVATE).getBoolean("background_prompted", false)) {
+            getPreferences(MODE_PRIVATE).edit().putBoolean("background_prompted", true).apply();
+            requestBackgroundOperation();
+        }
     }
 
     private void render(IntervalClock.Snapshot state, String voiceStatus) {
@@ -226,6 +255,10 @@ public final class MainActivity extends Activity {
     @Override protected void onStart() {
         super.onStart();
         bound = bindService(new Intent(this, TimerService.class), connection, BIND_AUTO_CREATE);
+    }
+    @Override protected void onResume() {
+        super.onResume();
+        refreshBackgroundStatus();
     }
     @Override protected void onStop() {
         if (service != null) service.setListener(null);
@@ -340,6 +373,40 @@ public final class MainActivity extends Activity {
                 Toast.makeText(this, "Откройте настройки синтеза речи на телефоне", Toast.LENGTH_LONG).show();
             }
         }
+    }
+
+    private boolean backgroundAllowed() {
+        return getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName());
+    }
+
+    private void refreshBackgroundStatus() {
+        if (backgroundStatus == null) return;
+        boolean allowed = backgroundAllowed();
+        backgroundStatus.setText(allowed
+            ? "MyIntervals разрешена работа без оптимизации батареи. На некоторых телефонах требуется также разрешить работу в фоне в настройках производителя."
+            : "Android может задерживать звуки при погашенном экране. Разрешите MyIntervals работать без оптимизации батареи. Это может увеличить расход заряда во время отсчёта.");
+        backgroundPermission.setText(allowed ? "Настройки приложения" : "Разрешить фоновую работу");
+    }
+
+    // Continuous user-started interval cues are the core function and can be sub-second.
+    // Doze blocks the wake lock; rate-limited idle alarms / WorkManager cannot replace it.
+    // This opens Android's own consent dialog and never changes the setting silently.
+    @android.annotation.SuppressLint("BatteryLife")
+    private void requestBackgroundOperation() {
+        Uri app = Uri.parse("package:" + getPackageName());
+        if (!backgroundAllowed()) {
+            if (openSettings(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, app))) return;
+            if (openSettings(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))) return;
+        }
+        if (openSettings(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app))) return;
+        if (!openSettings(new Intent(Settings.ACTION_SETTINGS))) {
+            Toast.makeText(this, "В настройках батареи разрешите MyIntervals работу без ограничений", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private boolean openSettings(Intent intent) {
+        try { startActivity(intent); return true; }
+        catch (ActivityNotFoundException | SecurityException unavailable) { return false; }
     }
 
     @Override protected void onSaveInstanceState(Bundle outState) {

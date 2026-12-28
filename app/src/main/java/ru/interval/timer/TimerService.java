@@ -41,6 +41,9 @@ public final class TimerService extends Service {
         channel.setSound(null, null);
         getSystemService(NotificationManager.class).createNotificationChannel(channel);
         wakeLock = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "interval:timer");
+        // The activity requests the user's Doze exemption: without it, Android ignores
+        // even a foreground service's partial wake lock while the device is idle.
+        wakeLock.setReferenceCounted(false);
         speech = new SpeechSettings(this, this::publish);
         sounds = new SoundPool.Builder().setMaxStreams(1)
             .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
